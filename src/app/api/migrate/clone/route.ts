@@ -60,6 +60,17 @@ export async function POST(req: Request) {
 
     const sourceFiles = project.getSourceFiles();
 
+    // 1. Build a relative file path list to show the directory structure
+    const filePaths = sourceFiles.map((file) =>
+      path.relative(gitHubUrl, file.getFilePath())
+    );
+
+    // 2. Map file paths to their code contents
+    const filesWithContent = sourceFiles.map((file) => ({
+      relativePath: path.relative(gitHubUrl, file.getFilePath()),
+      content: file.getText(),
+    }));
+
     const stats: RepoStats = {
       totalFiles: sourceFiles.length,
       components: 0,
@@ -206,7 +217,12 @@ export async function POST(req: Request) {
 
     // 4. Return success AFTER the clone completes
     return new Response(
-      JSON.stringify({ stats: displayStats, metrics: displayMetrics }),
+      JSON.stringify({
+        stats: displayStats,
+        metrics: displayMetrics,
+        filePaths,
+        filesWithContent,
+      }),
       {
         status: 200,
         headers: { "Content-Type": "application/json" },
