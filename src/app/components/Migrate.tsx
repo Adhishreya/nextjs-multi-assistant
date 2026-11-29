@@ -28,7 +28,7 @@ interface RenderGridProps {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const RenderGrid = ({ cardsObject, heading }: RenderGridProps) => {
-  if (!cardsObject) return null;
+  if (!cardsObject || Object.keys(cardsObject)?.length === 0) return null;
   return (
     <>
       {cardsObject && (
@@ -87,8 +87,18 @@ export default function Migrate() {
         body: JSON.stringify({ gitHubUrl: input }),
       });
 
+      console.log("response2response2", response);
+
       const data = await response.json();
 
+      const { filePaths, filesWithContent } = data;
+
+      const modifiedData = await fetch("/api/migrate/transform", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filesWithContent, filePaths }),
+      });
+      console.log("modifiedData", modifiedData);
       if (!response.ok) {
         throw new Error(data.error || "Failed to analyze repository");
       }
