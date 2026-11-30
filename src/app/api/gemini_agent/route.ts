@@ -1,8 +1,10 @@
 import { config } from "dotenv";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { HumanMessage, ToolMessage } from "@langchain/core/messages";
+import type { StructuredToolInterface } from "@langchain/core/tools";
 import { get_stock_price } from "./tools/stock_calculator.ts";
-import { match } from "assert";
+import { get } from "http";
+import { get_sum } from "./tools/sum_calculator.ts";
 
 config({ path: new URL("../../../../.env", import.meta.url) });
 
@@ -14,12 +16,16 @@ const model = new ChatGoogleGenerativeAI({
   maxRetries: 0,
 });
 
-const tools = [get_stock_price];
+const tools = [get_stock_price,get_sum];
 const modelWithTools = model.bindTools(tools);
+
+const toolsByName = new Map<string, StructuredToolInterface>(
+  tools.map((tool): [string, StructuredToolInterface] => [tool.name, tool]),
+);
 
 try {
   console.log("Requesting Gemini response...");
-  const prompt = new HumanMessage("What is the current TCS stock price?");
+  const prompt = new HumanMessage("What is the sum of 5 and 3?");
   const response = await modelWithTools.invoke([prompt], {
     signal: AbortSignal.timeout(30000),
   });
@@ -33,7 +39,14 @@ try {
     const toolMessages: ToolMessage[] = [];
 
     for (const call of response.tool_calls) {
-      const toolResult = await get_stock_price.invoke(call);
+      const selectedTool = toolsByName.get(call.name);
+
+      if (!selectedTool) {
+        console.error(`Tool not found: ${call.name}`);
+        continue;
+      }
+
+      const toolResult = await selectedTool.invoke(call);
       console.log("Tool result:", toolResult);
       // the toolResult is a ToolMessage that can be passed back to Gemini for the final response.
       // and the tool_call_id it returns must match the tool_call_id in the original response.tool_calls array.
