@@ -8,7 +8,7 @@ export async function POST(req: Request) {
     }
     const { prompt } = await req.json();
     const { text } = await generateText({
-        model: google("gemini-1.5-flash"),
+        model: google("gemini-3.5-flash-lite"),
         tools: {
             google_search: google.tools.googleSearch({}),
             webSearch: searchTool,
