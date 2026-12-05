@@ -15,14 +15,22 @@ import { getWeather } from "./tools/research/getWeather.ts";
 import { Redis } from "@upstash/redis";
 import type { ConversionHistoryInterface } from "@/lib/requestInterface";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { estimateConversationTokens } from "@/lib/tokenEstimate";
+import {
+  CONTEXT_SAFETY_LIMIT,
+  GEMINI_3_5_FLASH_LITE_MODEL,
+  MAX_OUTPUT_TOKENS,
+  TRAVEL_AGENT_RATE_LIMIT,
+  TRAVEL_AGENT_RECURSION_LIMIT,
+} from "@/lib/constants";
 
 config({ path: new URL("../../../../.env", import.meta.url) });
 
 const model = new ChatGoogleGenerativeAI({
-  model: "gemini-3.5-flash-lite",
+  model: GEMINI_3_5_FLASH_LITE_MODEL,
   apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
   temperature: 0.3,
-  maxOutputTokens: 2048,
+  maxOutputTokens: MAX_OUTPUT_TOKENS,
 });
 
 const travelTools = [
@@ -87,11 +95,13 @@ export async function POST(request: Request) {
     }
 
     const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      "global";
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "global";
     const identifier = `travel:${ip}:${threadId}`;
 
-    const rateLimit = await checkRateLimit(identifier, 5);
+    const rateLimit = await checkRateLimit(
+      identifier,
+      TRAVEL_AGENT_RATE_LIMIT,
+    );
 
     if (!rateLimit.success) {
       return Response.json(
@@ -113,16 +123,37 @@ export async function POST(request: Request) {
     const history =
       (await redis.get<Array<ConversionHistoryInterface>>(key)) || [];
 
-    const messages = history?.map((entry: ConversionHistoryInterface) =>
-      entry?.role === "assistant"
-        ? new AIMessage(entry?.content)
-        : new HumanMessage(entry?.content),
+    const updatedMessages = [
+      ...history,
+      { role: "user", content: promptText } as ConversionHistoryInterface,
+    ];
+
+    const estimatedPromptTokens = await estimateConversationTokens(
+      updatedMessages,
+      GEMINI_3_5_FLASH_LITE_MODEL,
     );
+
+    if (estimatedPromptTokens + MAX_OUTPUT_TOKENS > CONTEXT_SAFETY_LIMIT) {
+      return Response.json(
+        {
+          error: "Conversation is too long. Start a new conversation.",
+        },
+        { status: 413 },
+      );
+    }
+
+    const messages = updatedMessages?.map(
+      (entry: ConversionHistoryInterface) =>
+        entry?.role === "assistant"
+          ? new AIMessage(entry?.content)
+          : new HumanMessage(entry?.content),
+    );
+
     const result = await travelAgent.invoke(
       {
-        messages: [...messages, new HumanMessage(promptText)],
+        messages: messages,
       },
-      { recursionLimit: 25 },
+      { recursionLimit: TRAVEL_AGENT_RECURSION_LIMIT },
     );
 
     const finalMessage = result.messages.at(-1);
