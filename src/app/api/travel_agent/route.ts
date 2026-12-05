@@ -1,6 +1,6 @@
 import { config } from "dotenv";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
-import { HumanMessage } from "@langchain/core/messages";
+import { AIMessage, HumanMessage } from "@langchain/core/messages";
 import { createReactAgent } from "@langchain/langgraph/prebuilt";
 
 import searchTransport from "./tools/discovery/searchTransport.ts";
@@ -13,6 +13,8 @@ import { createItinerary } from "./tools/planning/createItinerary.ts";
 import { reviseItinerary } from "./tools/planning/reviseItenary.ts";
 import { getWeather } from "./tools/research/getWeather.ts";
 import { version } from "process";
+import { Redis } from "@upstash/redis";
+import { ConversionHistoryInterface } from "@/requestInterface.ts";
 
 config({ path: new URL("../../../../.env", import.meta.url) });
 
@@ -57,6 +59,8 @@ export async function POST(request: Request) {
     const body = await request.json();
     const promptText =
       typeof body.prompt === "string" ? body.prompt.trim() : "";
+    const threadId =
+      typeof body.threadId === "string" ? body.threadId.trim() : "";
 
     if (!promptText) {
       return Response.json(
@@ -65,9 +69,45 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!threadId) {
+      return Response.json(
+        { error: "A travel thread ID is required." },
+        { status: 400 },
+      );
+    }
+
+    if (
+      !process.env.UPSTASH_REDIS_REST_URL ||
+      !process.env.UPSTASH_REDIS_REST_TOKEN
+    ) {
+      return new Response(
+        JSON.stringify({
+          error: "Upstash Redis environment variables are not configured",
+        }),
+        { status: 500 },
+      );
+    }
+    const redis = new Redis({
+      url: process.env.UPSTASH_REDIS_REST_URL,
+      token: process.env.UPSTASH_REDIS_REST_TOKEN,
+    });
+
+    const key = `travel:thread:${threadId}`;
+
+    const history =
+      (await redis.get<Array<ConversionHistoryInterface>>(key)) || [];
+
+    const messages = history?.map((entry: ConversionHistoryInterface) =>
+      entry?.role === "assistant"
+        ? new AIMessage(entry?.content)
+        : new HumanMessage(entry?.content),
+    );
     const result = await travelAgent.invoke(
       {
-        messages: [new HumanMessage(promptText)],
+        messages: [
+          ...messages,
+          new HumanMessage(promptText),
+        ],
       },
       { recursionLimit: 25 },
     );
@@ -81,9 +121,19 @@ export async function POST(request: Request) {
       );
     }
 
-    return new Response(String(finalMessage.content), {
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
-    });
+    const updatedHistory = [
+      ...history,
+      { role: "user", content: promptText },
+      { role: "assistant", content: String(finalMessage.content) },
+    ];
+    await redis.set(key, updatedHistory, { ex: 60 * 60 * 24 });
+
+    return Response.json(
+      { updatedHistory },
+      {
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      },
+    );
   } catch (error) {
     console.error("Travel agent failed:", error);
 

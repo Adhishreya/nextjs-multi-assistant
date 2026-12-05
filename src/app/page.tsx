@@ -21,8 +21,8 @@ export default function HomePage() {
   };
   const userOptions = [
     { text: "Blog Generator", value: "blog" },
-    { text: "Search", value: "search" },
-    { text: "Chat", value: "chat" },
+    // { text: "Search", value: "search" },
+    // { text: "Chat", value: "chat" },
     { text: "Migrate Code", value: "migrate" },
     { text: "Travel Planner", value: "travel" },
   ];
