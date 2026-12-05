@@ -1,7 +1,7 @@
 import { google } from "@ai-sdk/google";
-import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { streamText } from "ai";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 export const runtime = "edge";
 
@@ -18,17 +18,12 @@ export async function POST(req: Request) {
         token: process.env.UPSTASH_REDIS_REST_TOKEN
     });
 
-    const ratelimit = new Ratelimit({
-        redis,
-        limiter: Ratelimit.slidingWindow(5, "1 m"),
-        analytics: true,
-    });
     const { prompt } = await req.json();
 
     const ip = req.headers.get('x-forwarded-for') ?? "global";
     const key = `blog:${prompt}`
 
-    const { success, reset } = await ratelimit.limit(ip);
+    const { success, reset } = await checkRateLimit(ip, 5);
 
     if (!success) {
         return new Response(JSON.stringify({

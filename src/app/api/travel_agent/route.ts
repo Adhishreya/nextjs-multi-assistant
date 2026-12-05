@@ -12,9 +12,9 @@ import { calculateBudget } from "./tools/planning/calculateBudget.ts";
 import { createItinerary } from "./tools/planning/createItinerary.ts";
 import { reviseItinerary } from "./tools/planning/reviseItenary.ts";
 import { getWeather } from "./tools/research/getWeather.ts";
-import { version } from "process";
 import { Redis } from "@upstash/redis";
-import { ConversionHistoryInterface } from "@/requestInterface.ts";
+import type { ConversionHistoryInterface } from "@/lib/requestInterface";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 config({ path: new URL("../../../../.env", import.meta.url) });
 
@@ -43,14 +43,14 @@ const travelAgent = createReactAgent({
   tools: travelTools,
   prompt: `You are a travel planning agent.
 Understand the destination, duration, interests, budget, and transport preferences from the user's request.
-If the user excludes any information, ask for it before proceeding , like destination, source, dates, budget.
+If the user excludes any information, ask for it before proceeding, like destination, source, dates, and budget.
 If a search returns no suitable results, explain the limitation and try reasonable alternatives.
 Do not repeatedly call the same tool with identical inputs when no new information is available.
-Do not invent prices, availability, locations or travel information.
+Do not invent prices, availability, locations, or travel information.
 Prefer options that satisfy the user's budget and preferences.
 Use tools to gather accommodation, attractions, restaurants, weather, and transport information.
 Create an itinerary, calculate the budget, revise it when needed, and provide a clear day-by-day final plan.
-Do not invent prices or availability. Mark uncertain information clearly.Do not perform more than 2 loops for any tool. If the tool returns no results, explain the limitation and try reasonable alternatives.`,
+Do not perform more than 2 loops for any tool. If the tool returns no results, explain the limitation and try reasonable alternatives.`,
   version: "v1",
 });
 
@@ -80,13 +80,29 @@ export async function POST(request: Request) {
       !process.env.UPSTASH_REDIS_REST_URL ||
       !process.env.UPSTASH_REDIS_REST_TOKEN
     ) {
-      return new Response(
-        JSON.stringify({
-          error: "Upstash Redis environment variables are not configured",
-        }),
+      return Response.json(
+        { error: "Upstash Redis environment variables are not configured" },
         { status: 500 },
       );
     }
+
+    const ip =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+      "global";
+    const identifier = `travel:${ip}:${threadId}`;
+
+    const rateLimit = await checkRateLimit(identifier, 5);
+
+    if (!rateLimit.success) {
+      return Response.json(
+        {
+          error: "Rate limit exceeded. Try again later.",
+          reset: rateLimit.reset,
+        },
+        { status: 429 },
+      );
+    }
+
     const redis = new Redis({
       url: process.env.UPSTASH_REDIS_REST_URL,
       token: process.env.UPSTASH_REDIS_REST_TOKEN,
@@ -104,10 +120,7 @@ export async function POST(request: Request) {
     );
     const result = await travelAgent.invoke(
       {
-        messages: [
-          ...messages,
-          new HumanMessage(promptText),
-        ],
+        messages: [...messages, new HumanMessage(promptText)],
       },
       { recursionLimit: 25 },
     );
@@ -126,14 +139,10 @@ export async function POST(request: Request) {
       { role: "user", content: promptText },
       { role: "assistant", content: String(finalMessage.content) },
     ];
+
     await redis.set(key, updatedHistory, { ex: 60 * 60 * 24 });
 
-    return Response.json(
-      { updatedHistory },
-      {
-        headers: { "Content-Type": "text/plain; charset=utf-8" },
-      },
-    );
+    return Response.json({ updatedHistory });
   } catch (error) {
     console.error("Travel agent failed:", error);
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ConversionHistoryInterface } from "@/requestInterface";
+import { ConversionHistoryInterface } from "@/lib/requestInterface";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 
