@@ -9,8 +9,8 @@ A Next.js 15 application containing multiple AI-powered tools for blog generatio
 - **AI Blog Generator**: Generates Markdown blog posts with Gemini, Upstash Redis caching, and sliding-window rate limiting.
 - **Web Search**: Uses Gemini and Vercel AI SDK tools for web search and content extraction.
 - **Multi-Model Chat**: API integrations for OpenAI, Anthropic, Google Gemini, and Groq.
-- **Code Migration**: Analyzes repository structure and source files and requests a JavaScript migration result.
-- **LangGraph Travel Planner**: Uses a Gemini-powered ReAct agent with tools for accommodation, restaurants, attractions, transport, weather, budgeting, itinerary creation, and itinerary revision.
+- **Code Migration** — [![Status: In Progress](https://img.shields.io/badge/status-in%20progress-yellow)](#features): Analyzes repository structure and source files and requests a JavaScript migration result.
+- **LangGraph Travel Planner** — [![Status: In Progress](https://img.shields.io/badge/status-in%20progress-yellow)](#features): Uses a Gemini-powered ReAct agent with tools for accommodation, restaurants, attractions, transport, weather, budgeting, itinerary creation, and itinerary revision.
 - **Redis Conversation History**: Stores travel conversations by thread ID for follow-up prompts.
 - **Context Guard**: Estimates conversation tokens before invoking the travel agent and rejects oversized conversations.
 - **Reusable Utilities**: Shared constants, rate limiting, token counting, Redis helpers, and request types under `src/lib`.
@@ -100,8 +100,8 @@ Open [http://localhost:3000](http://localhost:3000).
 The main page provides:
 
 - Blog Generator
-- Code Migration
-- AI Travel Planner
+- Code Migration — [![Status: In Progress](https://img.shields.io/badge/status-in%20progress-yellow)](#features)
+- AI Travel Planner — [![Status: In Progress](https://img.shields.io/badge/status-in%20progress-yellow)](#features)
 
 The travel planner accepts a natural-language prompt and can continue an existing Redis-backed conversation through a generated thread ID.
 
