@@ -6,3 +6,8 @@
 
 <img width="954" height="762" alt="image" src="https://github.com/user-attachments/assets/ff887c5b-e6a4-4cf2-9c83-5fb22361423f" />
 
+
+**feat(travel-agent): enforce conversation context limits and add token counting**
+<img width="954" height="762" alt="image" src="https://github.com/user-attachments/assets/21571b33-93fa-49df-8ea5-fe956818fb2b" />
+
+
