@@ -2,7 +2,10 @@ import { google } from "@ai-sdk/google";
 import { Redis } from "@upstash/redis";
 import { streamText } from "ai";
 import { checkRateLimit } from "@/lib/rateLimit";
-import { GEMINI_3_5_FLASH_LITE_MODEL } from "@/lib/constants";
+import {
+  BLOG_GENERATOR_RATE_LIMIT,
+  GEMINI_3_5_FLASH_LITE_MODEL,
+} from "@/lib/constants";
 
 export const runtime = "edge";
 
@@ -33,10 +36,16 @@ export async function POST(req: Request) {
 
   const { prompt } = await req.json();
 
-  const ip = req.headers.get("x-forwarded-for") ?? "global";
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip") ||
+    "unknown";
   const key = `blog:${prompt}`;
 
-  const { success, reset } = await checkRateLimit(ip, 5);
+  const { success, reset } = await checkRateLimit(
+    `blog-generator:${ip}`,
+    BLOG_GENERATOR_RATE_LIMIT,
+  );
 
   if (!success) {
     return new Response(
