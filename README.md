@@ -1,14 +1,13 @@
 # Next.js Multi-AI Assistant
 
-A Next.js 15 application containing multiple AI-powered tools for blog generation, web search, code migration, chat, and multi-tool travel planning.
+A Next.js 15 application containing multiple AI-powered tools for blog generation, code migration and multi-tool travel planning.
 
 [![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/adhishreya/nextjs-multi-assistant?utm_source=readme&utm_medium=badge)
 
 ## Features
 
 - **AI Blog Generator**: Generates Markdown blog posts with Gemini, Upstash Redis caching, and sliding-window rate limiting.
-- **Web Search**: Uses Gemini and Vercel AI SDK tools for web search and content extraction.
-- **Multi-Model Chat**: API integrations for OpenAI, Anthropic, Google Gemini, and Groq.
+<!-- - **Web Search**: Uses Gemini and Vercel AI SDK tools for web search and content extraction. -->
 - **Code Migration** — [![Status: In Progress](https://img.shields.io/badge/status-in%20progress-yellow)](#features): Analyzes repository structure and source files and requests a JavaScript migration result.
 - **LangGraph Travel Planner** — [![Status: In Progress](https://img.shields.io/badge/status-in%20progress-yellow)](#features): Uses a Gemini-powered ReAct agent with tools for accommodation, restaurants, attractions, transport, weather, budgeting, itinerary creation, and itinerary revision.
 - **Redis Conversation History**: Stores travel conversations by thread ID for follow-up prompts.
@@ -112,9 +111,6 @@ The travel planner accepts a natural-language prompt and can continue an existin
 | `/api/travel_agent` | LangGraph multi-tool travel planning |
 | `/api/generate-blog` | Gemini blog generation with cache and rate limiting |
 | `/api/search` | AI web search and extraction |
-| `/api/chat` | General AI chat |
-| `/api/anthropic` | Anthropic integration |
-| `/api/groq` | Groq integration |
 | `/api/gemini_agent` | Gemini agent testing and tool calls |
 | `/api/migrate/clone` | Repository cloning support |
 | `/api/migrate/transform` | Code migration processing |
