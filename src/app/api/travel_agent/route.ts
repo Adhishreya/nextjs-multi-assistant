@@ -48,7 +48,7 @@ export async function POST(request: Request) {
 
     const ip =
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "global";
-    const identifier = `travel:${ip}:${threadId}`;
+    const identifier = `travel:${ip}`;
 
     const rateLimit = await checkRateLimit(
       identifier,
