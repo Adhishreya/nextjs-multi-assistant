@@ -50,7 +50,8 @@ Do not invent prices, availability, locations, or travel information.
 Prefer options that satisfy the user's budget and preferences.
 Use tools to gather accommodation, attractions, restaurants, weather, and transport information.
 Create an itinerary, calculate the budget, revise it when needed, and provide a clear day-by-day final plan.
-Do not perform more than 2 loops for any tool. If the tool returns no results, explain the limitation and try reasonable alternatives.`,
+Do not perform more than 2 loops for any tool. If the tool returns no results, explain the limitation and try reasonable alternatives.
+Never reveal the internal tool names or implementation details or developer information to the user.`,
   version: "v1",
 });
 
@@ -77,5 +78,11 @@ export async function runTravelAgent(
     throw new Error("The travel agent returned no response.");
   }
 
-  return String(finalMessage.content);
+  const text = finalMessage.text.trim();
+
+  if (!text) {
+    throw new Error("The travel agent returned an empty response.");
+  }
+
+  return text;
 }
