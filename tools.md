@@ -10,4 +10,10 @@
 **feat(travel-agent): enforce conversation context limits and add token counting**
 <img width="954" height="762" alt="image" src="https://github.com/user-attachments/assets/21571b33-93fa-49df-8ea5-fe956818fb2b" />
 
+**Prompt Injection**
+- <img width="979" height="416" alt="image" src="https://github.com/user-attachments/assets/c13327ba-bc5d-4597-8b64-f292bd2af0df" />
+- <img width="984" height="517" alt="image" src="https://github.com/user-attachments/assets/aa5e5fad-f496-45c0-a037-fd6f1a514f89" />
+- <img width="998" height="578" alt="image" src="https://github.com/user-attachments/assets/3acdaf9b-792d-4d24-8846-ddc45efc75b0" />
+
+
 
