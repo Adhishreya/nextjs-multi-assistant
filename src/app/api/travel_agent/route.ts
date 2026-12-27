@@ -94,7 +94,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const finalResponse = await runTravelAgent(history, promptText);
+    const finalResponse = await runTravelAgent(history, promptText, threadId);
 
     const updatedHistory = [
       ...history,

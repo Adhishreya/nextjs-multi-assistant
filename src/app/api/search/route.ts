@@ -3,6 +3,7 @@ import { checkRateLimit } from "@/lib/rateLimit";
 import { google } from "@ai-sdk/google";
 import { extractTool, searchTool } from "@parallel-web/ai-sdk-tools";
 import { generateText } from "ai";
+import { withLangfuseTrace } from "@/lib/langfuse";
 
 export async function POST(req: Request) {
   let body: unknown;
@@ -60,15 +61,28 @@ export async function POST(req: Request) {
       );
     }
 
-    const { text } = await generateText({
-      model: google("gemini-3.5-flash-lite"),
-      tools: {
-        google_search: google.tools.googleSearch({}),
-        webSearch: searchTool,
-        webExtract: extractTool,
+    const { text } = await withLangfuseTrace(
+      "web-search",
+      { query: prompt },
+      async () => {
+        const result = await generateText({
+          model: google("gemini-3.5-flash-lite"),
+          tools: {
+            google_search: google.tools.googleSearch({}),
+            webSearch: searchTool,
+            webExtract: extractTool,
+          },
+          prompt,
+          experimental_telemetry: {
+            isEnabled: true,
+            recordInputs: false,
+            recordOutputs: false,
+            functionId: "web-search",
+          },
+        });
+        return { text: result.text };
       },
-      prompt,
-    });
+    );
 
     return new Response(text, {
       headers: { "Content-Type": "text/plain" },

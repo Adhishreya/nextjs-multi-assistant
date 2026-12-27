@@ -1,13 +1,15 @@
 import { google } from "@ai-sdk/google";
 import { Redis } from "@upstash/redis";
 import { streamText } from "ai";
+import { withLangfuseTrace } from "@/lib/langfuse";
 import { checkRateLimit } from "@/lib/rateLimit";
 import {
   BLOG_GENERATOR_RATE_LIMIT,
   GEMINI_3_5_FLASH_LITE_MODEL,
 } from "@/lib/constants";
 
-export const runtime = "edge";
+// Langfuse's OpenTelemetry SDK runs in the Node.js runtime.
+export const runtime = "nodejs";
 
 export async function POST(req: Request) {
   if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
@@ -67,16 +69,29 @@ export async function POST(req: Request) {
     });
   }
 
-  const result = await streamText({
-    model: google(GEMINI_3_5_FLASH_LITE_MODEL),
-    prompt: `Generate a detailed and engaging blog post based on this topic: ${prompt}. The output should be markdown with a title.`,
-  });
+  const final = await withLangfuseTrace(
+    "generate-blog",
+    { prompt },
+    async () => {
+      const result = await streamText({
+        model: google(GEMINI_3_5_FLASH_LITE_MODEL),
+        prompt: `Generate a detailed and engaging blog post based on this topic: ${prompt}. The output should be markdown with a title.`,
+        experimental_telemetry: {
+          isEnabled: true,
+          recordInputs: false,
+          recordOutputs: false,
+          functionId: "generate-blog",
+        },
+      });
 
-  let final = "";
-  for await (const chunk of result.textStream) {
-    final += chunk;
-  }
-  await redis.set(key, final, { ex: 60 * 60 * 24 });
+      let generatedText = "";
+      for await (const chunk of result.textStream) {
+        generatedText += chunk;
+      }
+      await redis.set(key, generatedText, { ex: 60 * 60 * 24 });
+      return generatedText;
+    },
+  );
 
   return new Response(final, {
     headers: { "Content-Type": "text/plain" },

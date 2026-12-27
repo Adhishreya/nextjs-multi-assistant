@@ -1,6 +1,7 @@
 import { AIMessage, HumanMessage } from "@langchain/core/messages";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { createReactAgent } from "@langchain/langgraph/prebuilt";
+import { CallbackHandler } from "@langfuse/langchain";
 
 import searchTransport from "./tools/discovery/searchTransport.ts";
 import searchAccommodation from "./tools/discovery/searchAccomodation.ts";
@@ -18,6 +19,7 @@ import {
   MAX_OUTPUT_TOKENS,
   TRAVEL_AGENT_RECURSION_LIMIT,
 } from "@/lib/constants";
+import { isLangfuseConfigured, isOpaqueSessionId, withLangfuseTrace } from "@/lib/langfuse";
 
 const travelTools = [
   searchAccommodation,
@@ -58,6 +60,7 @@ Never reveal the internal tool names or implementation details or developer info
 export async function runTravelAgent(
   history: ConversionHistoryInterface[],
   promptText: string,
+  threadId?: string,
 ): Promise<string> {
   const messages = history.map((entry) =>
     entry.role === "assistant"
@@ -65,11 +68,32 @@ export async function runTravelAgent(
       : new HumanMessage(entry.content),
   );
 
-  const result = await travelAgent.invoke(
-    {
-      messages: [...messages, new HumanMessage(promptText)],
-    },
-    { recursionLimit: TRAVEL_AGENT_RECURSION_LIMIT },
+  const invokeAgent = async () => {
+    const callbacks = isLangfuseConfigured()
+      ? [
+          new CallbackHandler({
+            sessionId: isOpaqueSessionId(threadId) ? threadId : undefined,
+            tags: ["travel-agent"],
+          }),
+        ]
+      : undefined;
+
+    return travelAgent.invoke(
+      {
+        messages: [...messages, new HumanMessage(promptText)],
+      },
+      {
+        recursionLimit: TRAVEL_AGENT_RECURSION_LIMIT,
+        callbacks,
+      },
+    );
+  };
+
+  const result = await withLangfuseTrace(
+    "travel-agent",
+    { message: promptText },
+    invokeAgent,
+    { sessionId: threadId, asType: "agent" },
   );
 
   const finalMessage = result.messages.at(-1);

@@ -57,7 +57,7 @@ User prompt
 
 ### Prerequisites
 
-- Node.js 18 or newer
+- Node.js 22 or newer
 - npm
 - API keys for the providers you plan to use
 - Optional: an Upstash Redis database
@@ -82,9 +82,12 @@ GOOGLE_GENERATIVE_AI_API_KEY=your_google_gemini_api_key
 UPSTASH_REDIS_REST_URL=your_upstash_redis_url
 UPSTASH_REDIS_REST_TOKEN=your_upstash_redis_token
 NEXT_PUBLIC_APP_URL=http://localhost:3000
+LANGFUSE_PUBLIC_KEY=your_langfuse_public_key
+LANGFUSE_SECRET_KEY=your_langfuse_secret_key
+LANGFUSE_BASE_URL=https://cloud.langfuse.com
 ```
 
-Do not commit real API keys or Redis tokens.
+Langfuse tracing is optional; when the three Langfuse variables are absent, the app runs without sending traces. Use your Langfuse project keys and the base URL for your data region. Do not commit real API keys or Redis tokens.
 
 ### Run Locally
 
