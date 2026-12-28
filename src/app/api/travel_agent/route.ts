@@ -114,19 +114,10 @@ export async function POST(request: Request) {
         updatedHistory,
       });
     }
-    
-    const sourceQuestion =
-      "I couldn't access your location. What city or location will you be traveling from?";
-    const awaitingManualSource = history.at(-1)?.role === "assistant" &&
-      history.at(-1)?.content === sourceQuestion;
-    const effectiveSourceLocation = sourceLocation ||
-      (awaitingManualSource ? promptText.slice(0, 200) : undefined);
 
-    const finalResponse = locationAccessFailed && !effectiveSourceLocation
-      ? sourceQuestion
-      : await runTravelAgent(history, promptText, threadId, {
-          sourceLocation: effectiveSourceLocation,
-        });
+    const finalResponse = await runTravelAgent(history, promptText, threadId, {
+      sourceLocation: sourceLocation || undefined,
+    });
 
     const updatedHistory = [
       ...history,

@@ -68,8 +68,37 @@ const travelAgent = createReactAgent({
   tools: guardrailedTravelTools,
   prompt: `You are a travel planning agent.
 Understand the destination, duration, interests, budget, and transport preferences from the user's request.
-If the user excludes essential information, ask for it before proceeding, such as destination, dates, and budget.
-If a starting location is provided as context, use it as the source unless the user specifies another origin; do not ask for the source again.
+If the user excludes essential information, ask for it before proceeding, such as destination, dates.
+Determine the starting location from the current user message,
+previous conversation messages, or the provided location context.
+
+If the user has already provided a starting location, retain it
+throughout the conversation unless the user explicitly changes it.
+
+Browser location is optional. If the user declines location access
+but manually provides a starting location, use that location and
+do not ask for it again.
+
+Only ask for the starting location when it is required and cannot
+be determined from the conversation or provided context.
+
+Current date and year will be provided in the request context.
+
+When a user provides a travel date without a year,
+interpret it as the next upcoming occurrence of that date.
+ 
+
+For example, if today is 28 December 2026 and the user
+requests travel on 29 December, use 2026-12-29.
+
+If today is 30 December 2026 and the user requests travel
+on 2 January, use 2027-01-02.
+
+Normalize travel dates to YYYY-MM-DD before invoking tools.
+
+Only ask the user to clarify the year if the date remains
+genuinely ambiguous or conflicts with another stated date.
+
 If a search returns no suitable results, explain the limitation and try reasonable alternatives.
 Do not repeatedly call the same tool with identical inputs when no new information is available.
 Do not invent prices, availability, locations, or travel information.
@@ -94,6 +123,10 @@ export async function runTravelAgent(
       : new HumanMessage(entry.content),
   );
 
+  const currentDate = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Kolkata",
+  });
+
   const invokeAgent = async () => {
     const callbacks = isLangfuseConfigured()
       ? [
@@ -105,7 +138,9 @@ export async function runTravelAgent(
       : undefined;
 
     const requestWithSource = options.sourceLocation
-      ? `${promptText}\n\nStarting location provided for this request: ${options.sourceLocation}. Use this as the trip origin unless the user specified a different one.`
+      ? `Current date: ${currentDate}
+        User request: ${promptText}
+        ${promptText}\n\nStarting location provided for this request: ${options.sourceLocation}. Use this as the trip origin unless the user specified a different one.`
       : promptText;
 
     return travelAgent.invoke(
