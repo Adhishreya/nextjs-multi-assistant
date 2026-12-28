@@ -22,6 +22,11 @@ export async function POST(request: Request) {
       typeof body.prompt === "string" ? body.prompt.trim() : "";
     const threadId =
       typeof body.threadId === "string" ? body.threadId.trim() : "";
+    const sourceLocation =
+      typeof body.sourceLocation === "string"
+        ? body.sourceLocation.trim().slice(0, 200)
+        : "";
+    const locationAccessFailed = body.locationAccessFailed === true;
 
     if (!promptText) {
       return Response.json(
@@ -110,7 +115,18 @@ export async function POST(request: Request) {
       });
     }
     
-    const finalResponse = await runTravelAgent(history, promptText, threadId);
+    const sourceQuestion =
+      "I couldn't access your location. What city or location will you be traveling from?";
+    const awaitingManualSource = history.at(-1)?.role === "assistant" &&
+      history.at(-1)?.content === sourceQuestion;
+    const effectiveSourceLocation = sourceLocation ||
+      (awaitingManualSource ? promptText.slice(0, 200) : undefined);
+
+    const finalResponse = locationAccessFailed && !effectiveSourceLocation
+      ? sourceQuestion
+      : await runTravelAgent(history, promptText, threadId, {
+          sourceLocation: effectiveSourceLocation,
+        });
 
     const updatedHistory = [
       ...history,

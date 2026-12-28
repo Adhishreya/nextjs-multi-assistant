@@ -27,6 +27,10 @@ import {
 import { validateOutput } from "./guardrails/outputGuardrail.ts";
 import { validateToolName } from "./guardrails/toolGuardrail.ts";
 
+interface TravelAgentOptions {
+  sourceLocation?: string;
+}
+
 // The travel tools are the agent's only permitted external actions. Discovery tools
 // find routes, stays, attractions, restaurants, and weather; planning tools
 // calculate budgets and create or revise the final itinerary.
@@ -64,7 +68,8 @@ const travelAgent = createReactAgent({
   tools: guardrailedTravelTools,
   prompt: `You are a travel planning agent.
 Understand the destination, duration, interests, budget, and transport preferences from the user's request.
-If the user excludes any information, ask for it before proceeding, like destination, source, dates, and budget.
+If the user excludes essential information, ask for it before proceeding, such as destination, dates, and budget.
+If a starting location is provided as context, use it as the source unless the user specifies another origin; do not ask for the source again.
 If a search returns no suitable results, explain the limitation and try reasonable alternatives.
 Do not repeatedly call the same tool with identical inputs when no new information is available.
 Do not invent prices, availability, locations, or travel information.
@@ -81,6 +86,7 @@ export async function runTravelAgent(
   history: ConversionHistoryInterface[],
   promptText: string,
   threadId?: string,
+  options: TravelAgentOptions = {},
 ): Promise<string> {
   const messages = history.map((entry) =>
     entry.role === "assistant"
@@ -98,9 +104,13 @@ export async function runTravelAgent(
         ]
       : undefined;
 
+    const requestWithSource = options.sourceLocation
+      ? `${promptText}\n\nStarting location provided for this request: ${options.sourceLocation}. Use this as the trip origin unless the user specified a different one.`
+      : promptText;
+
     return travelAgent.invoke(
       {
-        messages: [...messages, new HumanMessage(promptText)],
+        messages: [...messages, new HumanMessage(requestWithSource)],
       },
       {
         recursionLimit: TRAVEL_AGENT_RECURSION_LIMIT,

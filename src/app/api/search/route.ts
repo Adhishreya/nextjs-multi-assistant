@@ -89,6 +89,6 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error("Search request failed:", error);
-    return Response.json({ error: "Search service unavailable." }, { status: 500 });
+    return Response.json({ error: "Service unavailable." }, { status: 500 });
   }
 }
