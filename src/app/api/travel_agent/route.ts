@@ -11,6 +11,7 @@ import {
   TRAVEL_AGENT_RATE_LIMIT,
 } from "@/lib/constants";
 import { runTravelAgent } from "./travelAgent";
+import { validateInput } from "./guardrails/inputGuardrail";
 
 config({ path: new URL("../../../../.env", import.meta.url) });
 
@@ -50,10 +51,7 @@ export async function POST(request: Request) {
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "global";
     const identifier = `travel:${ip}`;
 
-    const rateLimit = await checkRateLimit(
-      identifier,
-      TRAVEL_AGENT_RATE_LIMIT,
-    );
+    const rateLimit = await checkRateLimit(identifier, TRAVEL_AGENT_RATE_LIMIT);
 
     if (!rateLimit.success) {
       return Response.json(
@@ -93,7 +91,25 @@ export async function POST(request: Request) {
         { status: 413 },
       );
     }
+    const inputCheck = validateInput(promptText);
 
+    if (!inputCheck.allowed) {
+      const guardrailResponse =
+        inputCheck.message ?? "Please enter a valid travel-related request.";
+      const updatedHistory = [
+        ...history,
+        { role: "user", content: promptText },
+        { role: "assistant", content: guardrailResponse },
+      ] as ConversionHistoryInterface[];
+
+      await redis.set(key, updatedHistory, { ex: 60 * 60 * 24 });
+
+      return Response.json({
+        message: guardrailResponse,
+        updatedHistory,
+      });
+    }
+    
     const finalResponse = await runTravelAgent(history, promptText, threadId);
 
     const updatedHistory = [

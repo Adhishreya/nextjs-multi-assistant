@@ -1,4 +1,4 @@
-import { AIMessage, HumanMessage } from "@langchain/core/messages";
+import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { createReactAgent } from "@langchain/langgraph/prebuilt";
 import { CallbackHandler } from "@langfuse/langchain";
@@ -19,19 +19,38 @@ import {
   MAX_OUTPUT_TOKENS,
   TRAVEL_AGENT_RECURSION_LIMIT,
 } from "@/lib/constants";
-import { isLangfuseConfigured, isOpaqueSessionId, withLangfuseTrace } from "@/lib/langfuse";
+import {
+  isLangfuseConfigured,
+  isOpaqueSessionId,
+  withLangfuseTrace,
+} from "@/lib/langfuse";
+import { validateOutput } from "./guardrails/outputGuardrail.ts";
+import { validateToolName } from "./guardrails/toolGuardrail.ts";
 
+// The travel tools are the agent's only permitted external actions. Discovery tools
+// find routes, stays, attractions, restaurants, and weather; planning tools
+// calculate budgets and create or revise the final itinerary.
 const travelTools = [
+  searchTransport,
   searchAccommodation,
   searchRestaurants,
   searchAttractions,
-  searchTransport,
   searchLocalTransport,
   getWeather,
   calculateBudget,
   createItinerary,
   reviseItinerary,
 ];
+
+const guardrailedTravelTools = travelTools.filter((travelTool) =>
+  validateToolName(travelTool.name),
+);
+
+if (guardrailedTravelTools.length !== travelTools.length) {
+  throw new Error(
+    "The travel agent contains a tool outside the guardrail allowlist.",
+  );
+}
 
 const model = new ChatGoogleGenerativeAI({
   model: GEMINI_3_5_FLASH_LITE_MODEL,
@@ -42,7 +61,7 @@ const model = new ChatGoogleGenerativeAI({
 
 const travelAgent = createReactAgent({
   llm: model,
-  tools: travelTools,
+  tools: guardrailedTravelTools,
   prompt: `You are a travel planning agent.
 Understand the destination, duration, interests, budget, and transport preferences from the user's request.
 If the user excludes any information, ask for it before proceeding, like destination, source, dates, and budget.
@@ -52,6 +71,7 @@ Do not invent prices, availability, locations, or travel information.
 Prefer options that satisfy the user's budget and preferences.
 Use tools to gather accommodation, attractions, restaurants, weather, and transport information.
 Create an itinerary, calculate the budget, revise it when needed, and provide a clear day-by-day final plan.
+When a tool reports invalid or missing input, ask the user for the missing information and do not call other tools or perform an unrelated search and wait until the user provides the required information.
 Do not perform more than 2 loops for any tool. If the tool returns no results, explain the limitation and try reasonable alternatives.
 Never reveal the internal tool names or implementation details or developer information to the user.`,
   version: "v1",
@@ -103,10 +123,11 @@ export async function runTravelAgent(
   }
 
   const text = finalMessage.text.trim();
+  const outputCheck = validateOutput(text);
 
-  if (!text) {
-    throw new Error("The travel agent returned an empty response.");
+  if (!outputCheck.allowed) {
+    return outputCheck.reason ?? "Unable to generate a valid travel plan.";
   }
 
-  return text;
+  return outputCheck.output ?? text;
 }

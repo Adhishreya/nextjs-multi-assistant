@@ -48,7 +48,7 @@ export default function TravelPlanner() {
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
-        throw new Error(data?.error || "Could not generate the itinerary.");
+        throw new Error(data?.error || "Could not generate the travel plan.");
       }
 
       if (!Array.isArray(data?.updatedHistory)) {

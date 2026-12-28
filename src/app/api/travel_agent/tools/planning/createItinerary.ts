@@ -21,6 +21,26 @@ const createItinerary = tool(
     schema: z.object({
       destination: z.string().describe("The travel destination."),
       days: z.number().describe("Number of days for the itinerary."),
+      transport: z.object({
+        mode: z.string(),
+        estimatedCost: z.number().describe("Estimated transport cost."),
+      }),
+
+      accommodation: z
+        .object({
+          name: z.string(),
+          estimatedCost: z.number().describe("Estimated accommodation cost."),
+        })
+        .describe("Accommodation details."),
+
+      activities: z
+        .array(
+          z.object({
+            day: z.number().describe("Itinerary day number."),
+            places: z.array(z.string()),
+          }),
+        )
+        .describe("List of activities for each day."),
     }),
   },
 );
